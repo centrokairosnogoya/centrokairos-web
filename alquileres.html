@@ -104,6 +104,14 @@
   .btn[disabled]{opacity:.6;cursor:default}
   .fila-btn{display:grid;gap:12px;margin-top:20px}
 
+  /* Declaración antes de enviar: hasta que no se tilda, el botón queda apagado */
+  .decl{margin-top:28px;padding:18px;border:2px solid var(--line);border-radius:var(--r-s);background:var(--bg)}
+  .decl h3{font-family:'Playfair Display',Georgia,serif;font-size:1.2rem}
+  .decl ul{margin:10px 0 0;padding-left:22px;display:grid;gap:8px;font-size:.95rem}
+  .acepto{display:flex;gap:14px;align-items:flex-start;margin:16px 0 0;padding:14px;border:2px solid var(--line);border-radius:var(--r-s);background:var(--surface);cursor:pointer}
+  .acepto input{flex:none;width:28px;height:28px;margin:0;accent-color:var(--accent);cursor:pointer}
+  .acepto input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+  .acepto:has(input:checked){border-color:var(--accent);background:var(--tint)}
   .aviso{margin-top:16px;padding:14px 16px;border-radius:var(--r-s);font-weight:500;background:var(--bad-bg);color:var(--bad)}
   .aviso:empty{display:none}
   .pie{margin-top:44px;padding-top:24px;border-top:1px solid var(--line);display:grid;gap:14px}
@@ -154,6 +162,45 @@ const EQUIPOS_BASE = [
   { tipo: 'ortopedia', nombre: 'Silla de ruedas' }, { tipo: 'ortopedia', nombre: 'Bastón' },
   { tipo: 'magnetoterapia', nombre: 'Equipo de magnetoterapia' }
 ];
+
+/* Declaración jurada y condiciones de uso. Los puntos con tipo solo se muestran para ese tipo de equipo.
+   Si se cambia el texto, conviene hacerlo también en portal.html (tiene la misma lista). */
+const DECLARACION = [
+  ['', 'Los datos que completé son verdaderos y están completos.'],
+  ['ortopedia', 'Si no sé cómo usar o regular el elemento (por ejemplo, la altura de las muletas, el bastón o el andador), pido que me lo expliquen antes de usarlo.'],
+  ['magnetoterapia', 'El tratamiento tiene indicación de un profesional de la salud. La persona que lo va a usar no tiene marcapasos ni otro aparato electrónico implantado, no está embarazada y no tiene tumores ni sangrados activos. Si tengo dudas, consulto antes de usarlo.'],
+  ['', 'Entiendo que el uso del equipo es bajo mi responsabilidad (o la de la persona que lo usa) y que usarlo mal puede causar caídas, lesiones o empeorar una dolencia. Centro Kairós no se hace cargo de los daños que provoque un uso incorrecto o distinto al indicado.'],
+  ['', 'Me comprometo a cuidarlo, a que lo use solo la persona del pedido y a devolverlo limpio, en el mismo estado y en la fecha acordada. Si se rompe o se pierde por mal uso o descuido, me hago cargo del arreglo o de reponerlo.'],
+  ['', 'Si el pedido es para otra persona, cuento con su permiso y le voy a explicar estas condiciones.'],
+  ['', 'Acepto que Centro Kairós use estos datos solo para gestionar el pedido y comunicarse conmigo.']
+];
+const declaracion = () => `
+      <div class="decl" role="group" aria-labelledby="t-decl">
+        <h3 id="t-decl">Declaración y condiciones de uso</h3>
+        <p class="muted small" style="margin-top:4px">Antes de enviar, leé esto con atención.</p>
+        <ul>${DECLARACION.map(([t, txt]) => `<li${t ? ` data-decl="${t}" hidden` : ''}>${txt}</li>`).join('')}</ul>
+        <label class="acepto" for="f-acepto"><input id="f-acepto" type="checkbox"/><span>Leí y acepto la declaración. Los datos son verdaderos y entiendo los riesgos del uso del equipo.</span></label>
+      </div>`;
+/* Texto exacto que aceptó la persona: se guarda con el pedido (portal_solicitudes.declaracion_texto), junto con la fecha y hora.
+   Si se cambia el texto de la declaración, subir la versión. */
+const VERSION_DECL = 'v1, 30/11/2026';
+const textoDeclaracion = tipo => 'Declaración y condiciones de uso (' + VERSION_DECL + ')\n'
+  + DECLARACION.filter(([t]) => !t || t === tipo).map(([, txt]) => '- ' + txt).join('\n')
+  + '\n[X] Leí y acepto la declaración. Los datos son verdaderos y entiendo los riesgos del uso del equipo.';
+/* Muestra los puntos del tipo elegido. Si el texto cambia después de tildar, hay que volver a aceptarlo. */
+let TIPO_DECL = '';
+function ajustarDecl(tipo) {
+  if (tipo === TIPO_DECL) return;
+  TIPO_DECL = tipo;
+  document.querySelectorAll('[data-decl]').forEach(li => { li.hidden = li.dataset.decl !== tipo; });
+  const c = $('f-acepto');
+  if (c && c.checked) { c.checked = false; marcarAcepto(); }
+}
+function marcarAcepto() {
+  const ok = !!($('f-acepto') && $('f-acepto').checked);
+  $('btn-enviar').disabled = !ok;
+  $('hint-acepto').hidden = ok;
+}
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -233,9 +280,11 @@ function vistaForm() {
       <div class="campo" id="para-dni-box" hidden><label for="f-para-dni">DNI de esa persona</label><p class="ayuda">Solo números, sin puntos.</p><input id="f-para-dni" type="text" inputmode="numeric" autocomplete="off" maxlength="11"/></div>
       <div class="campo"><label for="f-notas">Algo más que debamos saber (opcional)</label><textarea id="f-notas" maxlength="340"></textarea></div>
       <div class="trampa" aria-hidden="true"><label for="f-web">No completar</label><input id="f-web" type="text" tabindex="-1" autocomplete="off"/></div>
+      ${declaracion()}
 
       <div class="aviso" id="msg" role="alert"></div>
-      <div class="fila-btn"><button class="btn pri ancho" id="btn-enviar">Enviar pedido</button></div>
+      <div class="fila-btn"><button class="btn pri ancho" id="btn-enviar" disabled aria-describedby="hint-acepto">Enviar pedido</button>
+        <p class="ayuda" id="hint-acepto" style="margin:0;text-align:center">Para enviar el pedido, tildá la casilla de la declaración.</p></div>
     </div>
   </section>
   ${pie()}`;
@@ -268,11 +317,12 @@ function pie() {
 
 function mostrarForm() {
   app.innerHTML = vistaForm();
+  TIPO_DECL = '';
   /* Si se llega con #ortopedia o #magnetoterapia, ir a ese grupo; si tiene un solo equipo, dejarlo elegido */
   const tipo = location.hash.slice(1), g = tipo && $(tipo);
   if (g && g.tagName === 'FIELDSET') {
     const R = g.querySelectorAll('input[name=equipo]');
-    if (R.length === 1) { R[0].checked = true; $('magneto-box').hidden = tipo !== 'magnetoterapia'; }
+    if (R.length === 1) { R[0].checked = true; $('magneto-box').hidden = tipo !== 'magnetoterapia'; ajustarDecl(tipo); }
     g.scrollIntoView({ block: 'start' });
   }
 }
@@ -294,10 +344,12 @@ async function enviar() {
   if (v('f-tel').replace(/\D/g, '').length < 8) return err('Escribí tu WhatsApp con característica.', 'f-tel');
   if (v('f-dir').length < 4) return err('Escribí la dirección donde se va a usar el equipo.', 'f-dir');
   if (v('f-para') && !dniOk(v('f-para-dni'))) return err('Escribí el DNI de la persona que va a usar el equipo.', 'f-para-dni');
+  if (!$('f-acepto').checked) return err('Para enviar, leé la declaración y tildá la casilla.', 'f-acepto');
   if ($('f-web').value) return;
 
   const pedido = { tipo: sel.dataset.tipo, equipo, desde: v('f-desde'), duracion: dur.value, direccion: v('f-dir'),
-    telefono: v('f-tel'), para_quien: paraQuien(v('f-para'), v('f-para-dni')), notas: esMagneto ? notasMagneto(v('f-notas')) : v('f-notas'), nombre: v('f-nombre'), dni: soloNum(v('f-dni')) };
+    telefono: v('f-tel'), para_quien: paraQuien(v('f-para'), v('f-para-dni')), notas: esMagneto ? notasMagneto(v('f-notas')) : v('f-notas'), nombre: v('f-nombre'), dni: soloNum(v('f-dni')),
+    acepta_declaracion: true, declaracion: textoDeclaracion(sel.dataset.tipo) };
 
   msg.textContent = ''; b.disabled = true; b.textContent = 'Enviando…';
   try {
@@ -312,7 +364,7 @@ async function enviar() {
     }
     msg.textContent = r.motivo === 'limite' ? 'Ya recibimos varios pedidos desde este teléfono. Escribinos por WhatsApp y lo vemos.' : 'Faltan datos para enviar el pedido. Revisá los campos.';
   } catch (e) { msg.textContent = textoError(e); }
-  b.disabled = false; b.textContent = 'Enviar pedido';
+  b.textContent = 'Enviar pedido'; marcarAcepto();
 }
 
 document.addEventListener('click', e => {
@@ -324,7 +376,8 @@ document.addEventListener('input', e => {
   if (e.target.id === 'f-para') $('para-dni-box').hidden = !e.target.value.trim();
 });
 document.addEventListener('change', e => {
-  if (e.target.name === 'equipo') { $('otro-box').hidden = e.target.value !== '__otro'; $('magneto-box').hidden = e.target.dataset.tipo !== 'magnetoterapia'; if (e.target.value === '__otro') $('f-otro').focus(); }
+  if (e.target.name === 'equipo') { $('otro-box').hidden = e.target.value !== '__otro'; $('magneto-box').hidden = e.target.dataset.tipo !== 'magnetoterapia'; ajustarDecl(e.target.dataset.tipo); if (e.target.value === '__otro') $('f-otro').focus(); }
+  if (e.target.id === 'f-acepto') { marcarAcepto(); if (e.target.checked) $('msg').textContent = ''; }
   if (e.target.id === 'f-zona') { $('zona-otra-box').hidden = e.target.value !== '__otra'; if (e.target.value === '__otra') $('f-zona-otra').focus(); }
 });
 
