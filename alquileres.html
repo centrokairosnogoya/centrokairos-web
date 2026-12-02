@@ -82,6 +82,8 @@
   input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,.op input:focus-visible + span{
     outline:3px solid var(--orange);outline-offset:2px}
   .campo{margin-top:20px}
+  .fnac{display:grid;grid-template-columns:1fr 1.7fr 1.3fr;gap:10px}
+  .fnac label{font-weight:400;font-size:.9rem;color:var(--ink-2);margin-bottom:4px}
   .ops{display:grid;gap:10px}
   @media (min-width:560px){.ops.dos{grid-template-columns:1fr 1fr}}
   .op{display:block;position:relative;margin:0;font-weight:500;cursor:pointer}
@@ -115,6 +117,12 @@
   .aviso{margin-top:16px;padding:14px 16px;border-radius:var(--r-s);font-weight:500;background:var(--bad-bg);color:var(--bad)}
   .aviso:empty{display:none}
   .pie{margin-top:44px;padding-top:24px;border-top:1px solid var(--line);display:grid;gap:14px}
+
+  /* Invitación a seguir el pedido en la app (después de enviar) */
+  .app-oferta{margin-top:16px;border-color:transparent;background:var(--tint)}
+  .app-fila{display:flex;gap:14px;align-items:center}
+  .app-fila img{width:60px;height:60px;border-radius:14px;background:#fff;flex:none;box-shadow:0 1px 4px rgba(15,20,40,.18)}
+  .lista{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}
   [hidden]{display:none !important}
   @media (prefers-reduced-motion:no-preference){.btn,.op span{transition:background-color .15s,border-color .15s}}
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -157,6 +165,11 @@ const zonaElegida = () => { const z = $('f-zona') ? $('f-zona').value : ''; retu
 const notasMagneto = notas => { const d = $('f-diag').value.trim(); return ('Zona a tratar: ' + zonaElegida() + '. ' + (d ? 'Diagnóstico: ' + d.replace(/\.+$/, '') + '. ' : '') + notas).trim(); };
 /* Plazos de alquiler: [lo que se guarda en el pedido, nombre, aclaración] */
 const DURACIONES = [['15 días', 'Quincenal', '15 días'], ['1 mes', 'Mensual', '1 mes']];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/* DNI + fecha de nacimiento = la entrada al portal (la app de Kairós), igual que los pacientes.
+   Con la fecha, Supabase le arma un perfil de cliente externo (portal_externos) para seguir el pedido
+   y recibir el aviso al celular 2 días antes de la devolución. Misma clave que usa portal.html. */
+const CLAVE_SESION = 'kairos-portal';
 const EQUIPOS_BASE = [
   { tipo: 'ortopedia', nombre: 'Muletas' }, { tipo: 'ortopedia', nombre: 'Andador' },
   { tipo: 'ortopedia', nombre: 'Silla de ruedas' }, { tipo: 'ortopedia', nombre: 'Bastón' },
@@ -208,6 +221,12 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const hoyISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const soloNum = s => String(s || '').replace(/\D/g, '');
 const dniOk = s => { const n = soloNum(s).length; return n >= 6 && n <= 9; };
+/* Fecha de nacimiento válida → 'AAAA-MM-DD' (mismo control que el ingreso al portal); si no, '' */
+const fnacDe = (d, m, a) => {
+  const f = new Date(a, m - 1, d);
+  if (!d || !m || a < 1900 || a > new Date().getFullYear() || f.getDate() !== d || f.getMonth() !== m - 1 || f > new Date()) return '';
+  return a + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+};
 /* El DNI del tercero viaja junto al nombre, así se ve en Pedidos de alquiler sin tocar la base */
 const paraQuien = (nombre, dni) => nombre ? nombre + ' (DNI ' + soloNum(dni) + ')' : '';
 const waLink = txt => 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(txt);
@@ -250,7 +269,7 @@ function vistaForm() {
 
   <ol class="pasos">
     <li><div><b>Elegí el equipo</b><span class="muted small">Y contanos desde cuándo lo necesitás.</span></div></li>
-    <li><div><b>Te confirmamos</b><span class="muted small">Por WhatsApp: si está disponible y cuánto sale.</span></div></li>
+    <li><div><b>Te confirmamos</b><span class="muted small">Por WhatsApp: si está disponible y cuánto sale. También lo ves en la app de Kairós.</span></div></li>
     <li><div><b>Coordinamos la entrega</b><span class="muted small">Por el mismo chat.</span></div></li>
   </ol>
 
@@ -274,6 +293,12 @@ function vistaForm() {
 
       <div class="campo"><label for="f-nombre">Nombre y apellido</label><input id="f-nombre" type="text" autocomplete="name" maxlength="120"/></div>
       <div class="campo"><label for="f-dni">DNI</label><p class="ayuda">Solo números, sin puntos.</p><input id="f-dni" type="text" inputmode="numeric" autocomplete="off" maxlength="11"/></div>
+      <div class="campo"><span class="lbl" id="l-fnac">Tu fecha de nacimiento</span><p class="ayuda" id="a-fnac">Con tu DNI, te sirve para entrar a la app de Kairós y seguir tu pedido. No hace falta crear ninguna clave.</p>
+        <div class="fnac" role="group" aria-labelledby="l-fnac" aria-describedby="a-fnac">
+          <div><label for="fd">Día</label><input id="fd" type="text" inputmode="numeric" maxlength="2" autocomplete="bday-day"/></div>
+          <div><label for="fm">Mes</label><select id="fm" autocomplete="bday-month"><option value="">Elegí</option>${MESES.map((m, i) => `<option value="${i + 1}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></div>
+          <div><label for="fa">Año</label><input id="fa" type="text" inputmode="numeric" maxlength="4" autocomplete="bday-year"/></div>
+        </div></div>
       <div class="campo"><label for="f-tel">Tu WhatsApp</label><p class="ayuda">Con característica, por ejemplo 3435 123456. Ahí te llega la respuesta.</p><input id="f-tel" type="tel" autocomplete="tel" maxlength="40"/></div>
       <div class="campo"><label for="f-dir">Dirección donde se va a usar</label><input id="f-dir" type="text" autocomplete="street-address" maxlength="200" placeholder="Calle y número"/></div>
       <div class="campo"><label for="f-para">¿Es para otra persona? (opcional)</label><p class="ayuda">Si es para un familiar, escribí su nombre y apellido.</p><input id="f-para" type="text" autocomplete="off" maxlength="90"/></div>
@@ -297,14 +322,40 @@ function vistaHecho() {
   <h1 tabindex="-1">Recibimos tu pedido</h1>
   <section class="panel" style="margin-top:24px">
     <p><strong>${esc(h.equipo)}</strong>, pedido N.º ${h.id}.</p>
-    <p style="margin-top:10px">La respuesta no se ve en esta página: te la mandamos por WhatsApp al número que dejaste, con la disponibilidad y el precio.</p>
+    <p style="margin-top:10px">${h.portal
+      ? 'Te mandamos la respuesta por WhatsApp al número que dejaste, con la disponibilidad y el precio. También la vas a ver en la app de Kairós.'
+      : 'La respuesta no se ve en esta página: te la mandamos por WhatsApp al número que dejaste, con la disponibilidad y el precio.'}</p>
     <p style="margin-top:10px">Para que lo veamos enseguida, avisanos con el botón de abajo.</p>
     <div class="fila-btn">
       <a class="btn wa ancho" href="${waLink(txt)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
-      <button class="btn sec ancho" id="btn-otro">Hacer otro pedido</button>
     </div>
   </section>
+  ${h.portal ? invitacionApp(h) : ''}
+  <div class="fila-btn"><button class="btn sec ancho" id="btn-otro">Hacer otro pedido</button></div>
   ${pie()}`;
+}
+
+/* Invitación a la app de Kairós: el cliente externo entra con el DNI y la fecha que acaba de escribir.
+   El aviso de devolución (2 días antes) por ahora sale solo para elementos ortopédicos. */
+function invitacionApp(h) {
+  return `<section class="panel app-oferta" aria-labelledby="t-app">
+    <div class="app-fila"><img src="/icons/icon-192.png" alt=""/><h2 id="t-app">Seguí tu pedido en la app de Kairós</h2></div>
+    <p style="margin-top:12px">Entrás con tu DNI y tu fecha de nacimiento. Ahí ves:</p>
+    <ul class="lista">
+      <li>si tu pedido ya está confirmado,</li>
+      <li>la fecha de inicio y la de devolución${h.tipo === 'ortopedia' ? ',' : '.'}</li>
+      ${h.tipo === 'ortopedia' ? '<li>y, si querés, te avisamos al celular <b>2 días antes</b> de devolverlo.</li>' : ''}
+    </ul>
+    <p class="muted small" style="margin-top:10px">No hay que bajar nada de ninguna tienda: queda como un ícono en tu celular.</p>
+    <div class="fila-btn"><button class="btn pri ancho" id="btn-app">Ver mi pedido en la app</button></div>
+  </section>`;
+}
+
+/* Entra al portal con los datos recién cargados, recordados en este celular (como "Recordarme" del portal).
+   Ahí se ofrece agregar Kairós al celular y activar el aviso de devolución. */
+function irAlPortal() {
+  try { localStorage.setItem(CLAVE_SESION, JSON.stringify({ dni: HECHO.dni, fnac: HECHO.fnac })); } catch (e) {}
+  location.href = '/portal.html';
 }
 
 function pie() {
@@ -341,6 +392,8 @@ async function enviar() {
   if (!dur) return err('Elegí por cuánto tiempo lo necesitás: quincenal o mensual.');
   if (v('f-nombre').length < 3) return err('Escribí tu nombre y apellido.', 'f-nombre');
   if (!dniOk(v('f-dni'))) return err('Escribí tu DNI completo, solo números.', 'f-dni');
+  const fnac = fnacDe(+v('fd'), +v('fm'), +v('fa'));
+  if (!fnac) return err('Revisá tu fecha de nacimiento: día, mes y año con cuatro números.', v('fd') ? (v('fm') ? 'fa' : 'fm') : 'fd');
   if (v('f-tel').replace(/\D/g, '').length < 8) return err('Escribí tu WhatsApp con característica.', 'f-tel');
   if (v('f-dir').length < 4) return err('Escribí la dirección donde se va a usar el equipo.', 'f-dir');
   if (v('f-para') && !dniOk(v('f-para-dni'))) return err('Escribí el DNI de la persona que va a usar el equipo.', 'f-para-dni');
@@ -348,7 +401,7 @@ async function enviar() {
   if ($('f-web').value) return;
 
   const pedido = { tipo: sel.dataset.tipo, equipo, desde: v('f-desde'), duracion: dur.value, direccion: v('f-dir'),
-    telefono: v('f-tel'), para_quien: paraQuien(v('f-para'), v('f-para-dni')), notas: esMagneto ? notasMagneto(v('f-notas')) : v('f-notas'), nombre: v('f-nombre'), dni: soloNum(v('f-dni')),
+    telefono: v('f-tel'), para_quien: paraQuien(v('f-para'), v('f-para-dni')), notas: esMagneto ? notasMagneto(v('f-notas')) : v('f-notas'), nombre: v('f-nombre'), dni: soloNum(v('f-dni')), fnac,
     acepta_declaracion: true, declaracion: textoDeclaracion(sel.dataset.tipo) };
 
   msg.textContent = ''; b.disabled = true; b.textContent = 'Enviando…';
@@ -357,7 +410,8 @@ async function enviar() {
     if (error) throw error;
     const r = data || {};
     if (r.ok) {
-      HECHO = { id: r.id, equipo, nombre: pedido.nombre };
+      /* r.portal = quedó armado el perfil para entrar a la app con ese DNI y esa fecha */
+      HECHO = { id: r.id, equipo, nombre: pedido.nombre, tipo: pedido.tipo, portal: !!r.portal, dni: pedido.dni, fnac };
       app.innerHTML = vistaHecho(); window.scrollTo(0, 0);
       const h = app.querySelector('h1'); if (h) h.focus({ preventScroll: true });
       return;
@@ -371,6 +425,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'btn-enviar') return enviar();
   if (t.id === 'btn-otro') { mostrarForm(); window.scrollTo(0, 0); }
+  if (t.id === 'btn-app') return irAlPortal();
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'f-para') $('para-dni-box').hidden = !e.target.value.trim();

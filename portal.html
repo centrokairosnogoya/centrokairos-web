@@ -356,7 +356,7 @@ function bloqueApp() {
   const boton = modo === 'webview' ? '' : `<button class="btn pri ancho" id="btn-instalar"${modo === 'prompt' ? '' : ' aria-expanded="false" aria-controls="app-pasos"'}>Agregar a mi celular</button>`;
   return `<section class="panel app-oferta" aria-labelledby="t-app">
     <div class="app-fila"><img src="/icons/icon-192.png" alt=""/><h2 id="t-app">Tené Kairós en tu celular</h2></div>
-    <p style="margin-top:12px">Te queda un ícono en la pantalla, como cualquier app. Con un toque ves tus horarios y tu cuota.</p>
+    <p style="margin-top:12px">Te queda un ícono en la pantalla, como cualquier app. Con un toque ves ${esExterno() ? 'tu pedido y la fecha de devolución' : 'tus horarios y tu cuota'}.</p>
     <p class="muted small" style="margin-top:6px">No hay que bajar nada de ninguna tienda y casi no ocupa lugar.</p>
     ${boton}
     <div id="app-pasos"${modo === 'webview' ? '' : ' hidden'}>${PASOS_APP[modo === 'prompt' ? 'android' : modo]}</div>
@@ -418,11 +418,14 @@ function bloqueAvisos() {
   const e = AV.estado;
   if (!e || e === 'nada') return '';
   let h = '';
+  const ext = esExterno();   /* el cliente externo solo recibe el aviso de devolución */
   if (e === 'ofrecer' || e === 'activando') h = `
-    <p>Te mandamos un aviso al celular 1 hora antes de cada turno, para que no se te pase. Si tenés un elemento ortopédico, también te avisamos antes de la fecha de devolución.</p>
-    <div class="fila-btn"><button class="btn pri ancho" id="btn-avisos"${e === 'activando' ? ' disabled' : ''}>${e === 'activando' ? 'Activando…' : 'Avisarme antes de cada turno'}</button></div>`;
+    <p>${ext
+      ? 'Te mandamos un aviso al celular 2 días antes de la fecha de devolución, así tenés tiempo de preparar el elemento.'
+      : 'Te mandamos un aviso al celular 1 hora antes de cada turno, para que no se te pase. Si tenés un elemento ortopédico, también te avisamos antes de la fecha de devolución.'}</p>
+    <div class="fila-btn"><button class="btn pri ancho" id="btn-avisos"${e === 'activando' ? ' disabled' : ''}>${e === 'activando' ? 'Activando…' : ext ? 'Avisarme antes de la devolución' : 'Avisarme antes de cada turno'}</button></div>`;
   if (e === 'activo') h = `
-    <p class="avisos-ok">Avisos activados. Te avisamos 1 hora antes de cada turno y antes de cada devolución.</p>
+    <p class="avisos-ok">${ext ? 'Avisos activados. Te avisamos 2 días antes de la fecha de devolución.' : 'Avisos activados. Te avisamos 1 hora antes de cada turno y antes de cada devolución.'}</p>
     ${AV.recien ? '<p class="muted small" style="margin-top:8px">Te mandamos un aviso de prueba para que veas cómo llega.</p>' : ''}
     <div class="fila-btn"><button class="btn sec ancho" id="btn-avisos-no">Dejar de recibir avisos</button></div>`;
   if (e === 'bloqueado') h = `
@@ -531,7 +534,7 @@ function vistaIngreso() {
 
   <section class="bloque">
     <h2>¿Todavía no sos paciente?</h2>
-    <p class="muted">Igual podés pedir el alquiler de un equipo. Te respondemos por WhatsApp.</p>
+    <p class="muted">Igual podés pedir el alquiler de un equipo. Te respondemos por WhatsApp. Si ya hiciste un pedido, entrá arriba con el DNI y la fecha de nacimiento que dejaste para ver cómo va.</p>
     <div class="fila-btn dos" style="margin-top:0">
       <a class="btn sec" href="/alquileres.html#ortopedia">Alquilar elementos ortopédicos</a>
       <a class="btn sec" href="/alquileres.html#magnetoterapia">Alquilar magnetoterapia</a>
@@ -629,11 +632,47 @@ function tarjetaPedido(p) {
     <p class="muted small">Pedido N.º ${p.id}, enviado el ${fechaCorta(diaLocal(p.creado))}${det ? '. ' + esc(det) : ''}</p>
     ${fechas}
     ${p.respuesta ? `<p class="resp">${esc(p.respuesta)}</p>` : ''}
-    ${p.estado === 'pendiente' ? `<div><button class="linkb" data-cancelar="${p.id}" style="padding-left:0">Cancelar este pedido</button></div>` : ''}
+    ${p.estado === 'pendiente' && !esExterno() ? `<div><button class="linkb" data-cancelar="${p.id}" style="padding-left:0">Cancelar este pedido</button></div>` : ''}
   </div>`;
 }
 
+/* Cliente externo (alquila sin ser socio): entra con el DNI y la fecha que dejó en el formulario de Alquileres.
+   Ve solo sus pedidos, el aviso de devolución y una invitación a conocer el centro. Sin horarios, cuotas ni banco sin costo.
+   Cancelar y pedir desde acá es solo para socios: los pedidos nuevos van por /alquileres.html. */
+const esExterno = () => !!(S.datos && S.datos.externo);
+function vistaInicioExterno() {
+  const D = S.datos, sol = D.solicitudes || [];
+  return `
+  <h1>Hola, ${esc(nombrePila(D.nombre))}</h1>
+  <div id="app-oferta">${bloqueApp()}</div>
+
+  <section class="bloque">
+    <h2>Tus pedidos</h2>
+    <p class="muted">Acá ves si confirmamos tu pedido y las fechas de inicio y devolución. La respuesta también te llega por WhatsApp.</p>
+    ${sol.length ? sol.map(tarjetaPedido).join('') : '<div class="panel"><p>Todavía no tenés pedidos.</p></div>'}
+  </section>
+
+  <div id="avisos-box">${bloqueAvisos()}</div>
+
+  <section class="bloque">
+    <h2>¿Necesitás otro equipo?</h2>
+    <div class="fila-btn dos" style="margin-top:12px">
+      <a class="btn sec" href="/alquileres.html#ortopedia">Alquilar elementos ortopédicos</a>
+      <a class="btn sec" href="/alquileres.html#magnetoterapia">Alquilar magnetoterapia</a>
+    </div>
+  </section>
+
+  <section class="panel banco" aria-labelledby="t-conoce">
+    <h2 id="t-conoce">Conocé Centro Kairós</h2>
+    <p style="margin-top:10px">Tenemos <b>${SERV.gimnasio}</b> y <b>${SERV.pilates}</b>, con un equipo de profesionales de la salud. La evaluación inicial es sin cargo.</p>
+    <p style="margin-top:8px">Y si te sumás, los elementos ortopédicos son <b>sin costo</b> para vos.</p>
+    <a class="btn sec ancho" href="/" style="margin-top:18px">Conocer el centro</a>
+  </section>
+  ${pie()}`;
+}
+
 function vistaInicio() {
+  if (esExterno()) return vistaInicioExterno();
   const D = S.datos, servs = D.servicios || [], sol = D.solicitudes || [];
   return `
   <h1>Hola, ${esc(nombrePila(D.nombre))}</h1>
