@@ -270,7 +270,7 @@ function vistaForm() {
   <ol class="pasos">
     <li><div><b>Elegí el equipo</b><span class="muted small">Y contanos desde cuándo lo necesitás.</span></div></li>
     <li><div><b>Te confirmamos</b><span class="muted small">Por WhatsApp: si está disponible y cuánto sale. También lo ves en la app de Kairós.</span></div></li>
-    <li><div><b>Coordinamos la entrega</b><span class="muted small">Por el mismo chat.</span></div></li>
+    <li><div><b>Lo retirás en el centro</b><span class="muted small">Hipólito Yrigoyen 109, Nogoyá. El día lo coordinamos por el mismo chat.</span></div></li>
   </ol>
 
   <section class="panel socio">
@@ -325,6 +325,7 @@ function vistaHecho() {
     <p style="margin-top:10px">${h.portal
       ? 'Te mandamos la respuesta por WhatsApp al número que dejaste, con la disponibilidad y el precio. También la vas a ver en la app de Kairós.'
       : 'La respuesta no se ve en esta página: te la mandamos por WhatsApp al número que dejaste, con la disponibilidad y el precio.'}</p>
+    <p style="margin-top:10px">Cuando esté confirmado, lo retirás en el centro: Hipólito Yrigoyen 109, Nogoyá.</p>
     <p style="margin-top:10px">Para que lo veamos enseguida, avisanos con el botón de abajo.</p>
     <div class="fila-btn">
       <a class="btn wa ancho" href="${waLink(txt)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
@@ -336,15 +337,15 @@ function vistaHecho() {
 }
 
 /* Invitación a la app de Kairós: el cliente externo entra con el DNI y la fecha que acaba de escribir.
-   El aviso de devolución (2 días antes) por ahora sale solo para elementos ortopédicos. */
+   El aviso de devolución (2 días antes) sale para elementos ortopédicos y magnetoterapia. */
 function invitacionApp(h) {
   return `<section class="panel app-oferta" aria-labelledby="t-app">
     <div class="app-fila"><img src="/icons/icon-192.png" alt=""/><h2 id="t-app">Seguí tu pedido en la app de Kairós</h2></div>
     <p style="margin-top:12px">Entrás con tu DNI y tu fecha de nacimiento. Ahí ves:</p>
     <ul class="lista">
       <li>si tu pedido ya está confirmado,</li>
-      <li>la fecha de inicio y la de devolución${h.tipo === 'ortopedia' ? ',' : '.'}</li>
-      ${h.tipo === 'ortopedia' ? '<li>y, si querés, te avisamos al celular <b>2 días antes</b> de devolverlo.</li>' : ''}
+      <li>la fecha de inicio y la de devolución,</li>
+      <li>y, si querés, te avisamos al celular <b>2 días antes</b> de devolverlo.</li>
     </ul>
     <p class="muted small" style="margin-top:10px">No hay que bajar nada de ninguna tienda: queda como un ícono en tu celular.</p>
     <div class="fila-btn"><button class="btn pri ancho" id="btn-app">Ver mi pedido en la app</button></div>

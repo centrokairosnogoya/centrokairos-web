@@ -153,6 +153,9 @@
   /* Banco de elementos ortopédicos (aviso al entrar) */
   .banco{margin-top:24px;background:var(--tint-o);border-color:transparent}
   .banco .btn{margin-top:18px}
+  /* "¿Sabías que…?" del bloque Conocé Centro Kairós (clientes externos) */
+  .sabias{display:flex;gap:14px;align-items:flex-start;margin-top:16px;padding:14px;border-radius:var(--r-s);background:var(--surface)}
+  .sabias .ico-b{flex:none;width:44px;height:44px;border-radius:50%;background:var(--tint);color:var(--orange-d);display:grid;place-items:center}
 
   .volver{display:inline-block;margin-bottom:18px}
   .pie{margin-top:44px;padding-top:24px;border-top:1px solid var(--line);display:grid;gap:14px}
@@ -376,8 +379,8 @@ async function onInstalar(b) {
   if (abrir) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 /* ===== Avisos al celular =====
-   1 hora antes de cada turno, el último día del mes y, si tiene un elemento ortopédico,
-   2 días antes de la devolución (y antes de cumplir el máximo de 2 meses).
+   1 hora antes de cada turno, el último día del mes y, si tiene un equipo (ortopedia o magnetoterapia),
+   2 días antes de la devolución (y, en el banco ortopédico de los socios, antes de cumplir el máximo de 2 meses).
    Los manda Supabase (función portal-avisos y tarea programada cada 1 hora).
    En iPhone solo funcionan con Kairós agregado a la pantalla de inicio. */
 const AVISOS_MARCA = 'kairos-avisos';
@@ -388,7 +391,8 @@ async function invocarAvisos(body) {
   return data || {};
 }
 const tieneTurnos = D => (D.servicios || []).some(s => ((s.dias || []).length && s.hora) || (s.turnos || []).length);
-const tieneElemento = D => (D.solicitudes || []).some(p => p.tipo === 'ortopedia' && ['pendiente', 'confirmado', 'entregado'].includes(p.estado));
+/* Cualquier equipo en curso (ortopedia o magnetoterapia): a todos les llega el aviso de devolución */
+const tieneElemento = D => (D.solicitudes || []).some(p => ['pendiente', 'confirmado', 'entregado'].includes(p.estado));
 const conTiempo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), ms))]);
 const AV = { estado: null, clave: null, reg: null, msg: '', revisando: false };
 
@@ -421,8 +425,8 @@ function bloqueAvisos() {
   const ext = esExterno();   /* el cliente externo solo recibe el aviso de devolución */
   if (e === 'ofrecer' || e === 'activando') h = `
     <p>${ext
-      ? 'Te mandamos un aviso al celular 2 días antes de la fecha de devolución, así tenés tiempo de preparar el elemento.'
-      : 'Te mandamos un aviso al celular 1 hora antes de cada turno, para que no se te pase. Si tenés un elemento ortopédico, también te avisamos antes de la fecha de devolución.'}</p>
+      ? 'Te mandamos un aviso al celular 2 días antes de la fecha de devolución, así tenés tiempo de preparar el equipo y traerlo al centro.'
+      : 'Te mandamos un aviso al celular 1 hora antes de cada turno, para que no se te pase. Si tenés un elemento ortopédico o un equipo de magnetoterapia, también te avisamos 2 días antes de devolverlo.'}</p>
     <div class="fila-btn"><button class="btn pri ancho" id="btn-avisos"${e === 'activando' ? ' disabled' : ''}>${e === 'activando' ? 'Activando…' : ext ? 'Avisarme antes de la devolución' : 'Avisarme antes de cada turno'}</button></div>`;
   if (e === 'activo') h = `
     <p class="avisos-ok">${ext ? 'Avisos activados. Te avisamos 2 días antes de la fecha de devolución.' : 'Avisos activados. Te avisamos 1 hora antes de cada turno y antes de cada devolución.'}</p>
@@ -665,7 +669,10 @@ function vistaInicioExterno() {
   <section class="panel banco" aria-labelledby="t-conoce">
     <h2 id="t-conoce">Conocé Centro Kairós</h2>
     <p style="margin-top:10px">Tenemos <b>${SERV.gimnasio}</b> y <b>${SERV.pilates}</b>, con un equipo de profesionales de la salud. La evaluación inicial es sin cargo.</p>
-    <p style="margin-top:8px">Y si te sumás, los elementos ortopédicos son <b>sin costo</b> para vos.</p>
+    <div class="sabias">
+      <span class="ico-b" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+      <p><b>¿Sabías que…?</b> Nuestros clientes tienen acceso al banco de elementos ortopédicos de Kairós: muletas, andadores, sillas de ruedas, bastones y más. Es uno de los beneficios de ser parte del centro.</p>
+    </div>
     <a class="btn sec ancho" href="/" style="margin-top:18px">Conocer el centro</a>
   </section>
   ${pie()}`;
@@ -869,6 +876,7 @@ function vistaHecho() {
       ? 'La respuesta no se ve en esta página: te la mandamos por WhatsApp al número que dejaste, con la disponibilidad y el precio.'
       : (banco ? 'Te confirmamos por WhatsApp si está disponible' : 'Te confirmamos disponibilidad y precio por WhatsApp')
         + ', y también vas a ver la respuesta acá, en Tus pedidos, con la fecha de inicio y la de devolución.'}</p>
+    <p style="margin-top:10px">Cuando esté confirmado, lo retirás en el centro: Hipólito Yrigoyen 109, Nogoyá.</p>
     <p style="margin-top:10px">Para que lo veamos enseguida, avisanos con el botón de abajo.</p>
     <div class="fila-btn">
       <a class="btn wa ancho" href="${waLink(txt)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
