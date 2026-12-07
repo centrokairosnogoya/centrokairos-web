@@ -174,6 +174,7 @@
   .pasos li{padding-left:4px}
   .ico{display:inline-block;width:22px;height:22px;vertical-align:-5px;color:var(--accent)}
   .app-no{display:block;margin:6px auto 0}
+  #app-pie:empty{display:none}
 
   /* Avisos de turnos */
   .avisos-ok{display:flex;gap:10px;align-items:flex-start;font-weight:600;color:var(--ok)}
@@ -348,12 +349,14 @@ const PASOS_APP = {
   android: `<ol class="pasos">
       <li>Tocá el menú del navegador: los tres puntitos <b>⋮</b> de arriba a la derecha (o las tres rayitas <b>≡</b> de abajo).</li>
       <li>Elegí <b>Instalar aplicación</b> o <b>Agregar a pantalla de inicio</b>.</li>
-      <li>Confirmá con <b>Instalar</b> o <b>Agregar</b>. Listo: te queda el ícono de Kairós en la pantalla.</li></ol>`,
+      <li>Confirmá con <b>Instalar</b> o <b>Agregar</b>. Listo: te queda el ícono de Kairós en la pantalla.</li></ol>
+    <p class="muted small" style="margin-top:12px">Si en ese menú aparece <b>Abrir app</b> o <b>Abrir en Kairós</b>, es que ya lo tenés en el celular: tocalo y listo.</p>`,
   webview: `<p style="margin-top:14px">Estás viendo el portal dentro de otra aplicación. Tocá los tres puntitos <b>⋯</b> y elegí <b>Abrir en el navegador</b>. Ahí vas a poder agregarlo a tu celular.</p>`
 };
 function bloqueApp() {
   if (S.appLista) return `<div class="aviso info" role="status"><strong>¡Listo!</strong> Ya tenés Kairós en tu celular. Buscá el ícono en tu pantalla de inicio.</div>`;
   const K = window.KairosApp;
+  if (K && S.appNoRecien && K.modo()) return `<p class="muted small" style="margin-top:16px">Cuando quieras, lo agregás desde el final de esta página.</p>`;
   const modo = K && !K.descartada() ? K.modo() : null;
   if (!modo) return '';
   const boton = modo === 'webview' ? '' : `<button class="btn pri ancho" id="btn-instalar"${modo === 'prompt' ? '' : ' aria-expanded="false" aria-controls="app-pasos"'}>Agregar a mi celular</button>`;
@@ -366,15 +369,36 @@ function bloqueApp() {
     <button class="linkb app-no" id="btn-app-no">Ahora no</button>
   </section>`;
 }
-const pintarOferta = () => { const b = $('app-oferta'); if (b) b.innerHTML = bloqueApp(); };
-async function onInstalar(b) {
+/* Al pie de todas las pantallas, siempre a mano: sirve aunque se haya tocado "Ahora no"
+   y, si se abrió desde el ícono, confirma que ya está instalada. En la compu no se muestra. */
+function bloqueAppPie() {
+  const K = window.KairosApp;
+  if (!K) return '';
+  const tit = '<h3>Kairós en tu celular</h3>';
+  if (K.instalada()) return `<div>${tit}
+    <p class="avisos-ok" style="margin-top:10px">Ya lo tenés: estás usando la app de Kairós.</p>
+    <p class="muted small" style="margin-top:8px">Para volver a entrar, tocá el ícono de Kairós. Si no está en la pantalla de inicio, buscá «Kairós» entre todas las aplicaciones del celular.</p></div>`;
+  if (S.appLista) return `<div>${tit}<p class="avisos-ok" style="margin-top:10px">Ya lo agregaste. Buscá el ícono de Kairós en tu pantalla de inicio.</p></div>`;
+  const modo = K.modo();
+  if (!modo) return '';
+  if (modo === 'webview') return `<div>${tit}${PASOS_APP.webview}</div>`;
+  return `<div>${tit}
+    <p class="muted" style="margin-top:4px">Te queda un ícono en la pantalla, como cualquier app.</p>
+    <button class="btn sec ancho" id="btn-instalar-pie" style="margin-top:12px"${modo === 'prompt' ? '' : ' aria-expanded="false" aria-controls="app-pie-pasos"'}>Agregar a mi celular</button>
+    <div id="app-pie-pasos" hidden>${PASOS_APP[modo === 'prompt' ? 'android' : modo]}</div></div>`;
+}
+const pintarOferta = () => {
+  const b = $('app-oferta'); if (b) b.innerHTML = bloqueApp();
+  const p = $('app-pie'); if (p) p.innerHTML = bloqueAppPie();
+};
+async function onInstalar(b, idPasos) {
   const K = window.KairosApp;
   if (K && K.modo() === 'prompt') {
     const r = await K.instalar();
     if (r === 'accepted') { S.appLista = true; pintarOferta(); }
     return;
   }
-  const p = $('app-pasos'), abrir = p.hidden;
+  const p = $(idPasos), abrir = p.hidden;
   p.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir));
   if (abrir) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -903,6 +927,7 @@ const AVISO_ESTAFAS = `<div class="seguro" role="note"><strong>Cuidado con las e
 
 function pie() {
   return `<footer class="pie">
+    <div id="app-pie">${bloqueAppPie()}</div>
     ${AVISO_ESTAFAS}
     <div><h3>¿Necesitás ayuda?</h3><p class="muted">Lunes a viernes de 8 a 20 y sábados de 9 a 14. Hipólito Yrigoyen 109, Nogoyá.</p></div>
     <div><a class="btn wa" href="${waLink('Hola, Centro Kairós. Les escribo desde el portal del paciente.')}" target="_blank" rel="noopener">Escribir por WhatsApp</a></div>
@@ -919,13 +944,15 @@ document.addEventListener('click', e => {
   if (t.id === 'btn-volver') return ir(S.datos ? 'inicio' : 'ingreso');
   if (t.dataset.pedir) return abrirForm(t.dataset.pedir);
   if (t.dataset.cancelar) return onCancelar(t.dataset.cancelar);
-  if (t.id === 'btn-instalar') return onInstalar(t);
-  if (t.id === 'btn-app-no') { if (window.KairosApp) window.KairosApp.descartar(); return pintarOferta(); }
+  if (t.id === 'btn-instalar') return onInstalar(t, 'app-pasos');
+  if (t.id === 'btn-instalar-pie') return onInstalar(t, 'app-pie-pasos');
+  if (t.id === 'btn-app-no') { if (window.KairosApp) window.KairosApp.descartar(); S.appNoRecien = true; return pintarOferta(); }
   if (t.id === 'btn-reintentar') return arrancar();
   if (t.id === 'btn-avisos') return onActivarAvisos();
   if (t.id === 'btn-avisos-no') return onDesactivarAvisos();
   if (t.id === 'btn-avisos-ios') {
     try { localStorage.removeItem('kairos-app-no'); } catch (e) {}
+    S.appNoRecien = false;
     pintarOferta();
     const p = $('app-pasos'), b = $('btn-instalar');
     if (p) { p.hidden = false; if (b) b.setAttribute('aria-expanded', 'true'); }
