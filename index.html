@@ -243,9 +243,10 @@
     /* RESPONSIVE */
     @media(max-width:900px){
       .nav-links{display:none}
-      /* En el celular, Acceso Paciente en naranja relleno (como los botones del portal) para que se vea apenas se entra */
-      .nav-portal{background:var(--orange);border-color:var(--orange);color:#1b0c02;font-weight:700;box-shadow:0 4px 16px rgba(244,112,42,.35)}
-      .nav-portal:hover,.nav-portal:active{background:#ff8442;border-color:#ff8442;color:#1b0c02}
+      /* En el celular, Acceso Paciente en naranja liso (sin brillo ni sombra) con letra blanca, para que se vea apenas se entra.
+         Es un naranja más oscuro que el de la marca para que la letra blanca se lea bien. */
+      .nav-portal{background:#C94E12;border-color:#C94E12;color:#fff;font-weight:700;font-size:.95rem;box-shadow:none}
+      .nav-portal:hover,.nav-portal:active{background:#B04410;border-color:#B04410;color:#fff}
       .ct-grid{grid-template-columns:minmax(0,1fr);gap:36px}
       .ct-val{overflow-wrap:anywhere}
       .gal-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto}
